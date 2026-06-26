@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    background:#222;
+}
+
+.player{
+    position:absolute;
+    width:256px;
+    height:256px;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+    display:none;
+}
+
+.player.active{
+    display:block;
+}
+</style>
+</head>
+<body>
+
+<video id="frente" class="player active" muted playsinline preload="auto">
+    <source src="frente.webm" type="video/webm">
+</video>
+
+<video id="costas" class="player" muted playsinline preload="auto">
+    <source src="costas.webm" type="video/webm">
+</video>
+
+<video id="lado" class="player" muted playsinline preload="auto">
+    <source src="lado2.webm" type="video/mp4">
+</video>
+
+<script>
+
+const frente = document.getElementById("frente");
+const costas = document.getElementById("costas");
+const lado = document.getElementById("lado");
+
+const videos = [frente, costas, lado];
+
+let playerAtual = frente;
+let direcaoAtual = "down";
+
+let x = window.innerWidth / 2;
+let y = window.innerHeight / 2;
+
+const speed = 5;
+const idleFim = 0.7;
+
+const keys = {};
+let andando = false;
+
+// =====================
+// AUTOPLAY
+// =====================
+videos.forEach(v => {
+    v.loop = true;
+    v.play().catch(()=>{});
+});
+
+// =====================
+// INPUT
+// =====================
+window.addEventListener("keydown", e => keys[e.key] = true);
+window.addEventListener("keyup", e => keys[e.key] = false);
+
+// =====================
+// TROCA DE ANIMAÇÃO (CORRIGIDO)
+// =====================
+function trocarVideo(video, direcao, isAndando){
+
+    if(direcaoAtual === direcao && playerAtual === video) return;
+
+    playerAtual.classList.remove("active");
+    playerAtual = video;
+    playerAtual.classList.add("active");
+
+    let scale = 1;
+
+    // 🔥 aumento maior no lateral
+    if(video === lado){
+        scale = 1.22;
+    }
+
+    // direção
+    if(direcao === "right"){
+        playerAtual.style.transform =
+            `translate(-50%, -50%) scale(${scale}) scaleX(-1)`;
+    }
+    else if(direcao === "left"){
+        playerAtual.style.transform =
+            `translate(-50%, -50%) scale(${scale}) scaleX(1)`;
+    }
+    else{
+        playerAtual.style.transform =
+            `translate(-50%, -50%) scale(${scale})`;
+    }
+
+    // 🔥 CORREÇÃO DO MOONWALK
+    // sincroniza leve avanço de frame ao trocar direção
+    if(playerAtual.readyState >= 2){
+        playerAtual.currentTime = playerAtual.currentTime + 0.015;
+    }
+
+    direcaoAtual = direcao;
+
+    // idle skip
+    if(isAndando && video === frente){
+        if(playerAtual.currentTime < idleFim){
+            playerAtual.currentTime = idleFim;
+        }
+    }
+}
+
+// =====================
+// POSIÇÃO
+// =====================
+function atualizarPosicao(){
+
+    videos.forEach(v => {
+        v.style.left = x + "px";
+        v.style.top = y + "px";
+    });
+
+}
+
+// =====================
+// IDLE CONTROL
+// =====================
+function controlarIdle(){
+
+    const parado =
+        !keys["ArrowUp"] &&
+        !keys["ArrowDown"] &&
+        !keys["ArrowLeft"] &&
+        !keys["ArrowRight"];
+
+    if(parado){
+
+        andando = false;
+
+        if(playerAtual !== frente){
+            playerAtual.classList.remove("active");
+            playerAtual = frente;
+            playerAtual.classList.add("active");
+        }
+
+        if(frente.currentTime >= idleFim){
+            frente.currentTime = 0;
+        }
+    }
+
+    requestAnimationFrame(controlarIdle);
+}
+
+// =====================
+// MOVIMENTO
+// =====================
+function update(){
+
+    let movendo = false;
+
+    if(keys["ArrowUp"]){
+        y -= speed;
+        trocarVideo(costas, "up", true);
+        movendo = true;
+    }
+
+    if(keys["ArrowDown"]){
+        y += speed;
+        trocarVideo(frente, "down", true);
+        movendo = true;
+    }
+
+    if(keys["ArrowLeft"]){
+        x -= speed;
+        trocarVideo(lado, "left", true);
+        movendo = true;
+    }
+
+    if(keys["ArrowRight"]){
+        x += speed;
+        trocarVideo(lado, "right", true);
+        movendo = true;
+    }
+
+    andando = movendo;
+
+    atualizarPosicao();
+    requestAnimationFrame(update);
+}
+
+atualizarPosicao();
+update();
+controlarIdle();
+
+</script>
+
+</body>
+</html>
